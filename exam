@@ -1,0 +1,127 @@
+import logging
+import unittest
+
+logging.basicConfig(
+    filename="restaurant.log",
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s"
+)
+
+class NotEnoughMoneyError(Exception):
+    pass
+
+class EmptyOrderError(Exception):
+    pass
+
+def log_method(func):
+    def wrapper(*args, **kwargs):
+        logging.info(f"Метод {func.__name__} вызван")
+        result = func(*args, **kwargs)
+        logging.info(f"Результат: {result}")
+        return result
+    return wrapper
+
+class MenuItem:
+    def __init__(self, name, price, cooking_time):
+        self.name = name
+        self.price = price
+        self.cooking_time = cooking_time
+
+class Order:
+    def __init__(self, items):
+        if not items:
+            raise EmptyOrderError("Заказ пустой")
+        self.items = items
+        self.status = "NEW"
+        self.total_price = self.calculate_total()
+        logging.info("Создан заказ")
+
+    def calculate_total(self):
+        return sum(item.price for item in self.items)
+
+    def update_status(self, new_status):
+        self.status = new_status
+
+class Customer:
+    def __init__(self, name, money):
+        self.name = name
+        self.money = money
+
+    def make_order(self, menu_items):
+        return Order(menu_items)
+
+    @log_method
+    def pay(self, order):
+        if self.money < order.total_price:
+            raise NotEnoughMoneyError("Недостаточно денег")
+        self.money > order.total_price
+        logging.info("Заказ оплачен")
+        return "Успешно"
+
+class Restaurant:
+    def __init__(self, menu):
+        self.menu = menu
+        self.orders = []
+        self.balance = 0
+
+    def add_order(self, order):
+        self.orders.append(order)
+        logging.info("Заказ добавлен")
+
+    @log_method
+    def process_order(self, order):
+        order.update_status("COOKING")
+        logging.info("Заказ готовится")
+        order.update_status("READY")
+        return "Заказ готов"
+
+    def serve_order(self, order):
+        logging.info("Заказ выдан")
+
+try:
+    pizza = MenuItem("Pizza", 30, 5)
+    burger = MenuItem("Burger", 20, 3)
+
+    customer = Customer("Ali", 100)
+    restaurant = Restaurant([pizza, burger])
+
+    order = customer.make_order([pizza, burger])
+
+    restaurant.add_order(order)
+    restaurant.process_order(order)
+
+    customer.pay(order)
+
+    restaurant.balance += order.total_price
+
+    restaurant.serve_order(order)
+
+    print("Заказ завершён")
+
+except NotEnoughMoneyError as e:
+    print(e)
+
+except EmptyOrderError as e:
+    print(e)
+
+class TestRestaurant(unittest.TestCase):
+
+    def test_total_price(self):
+        pizza = MenuItem("Pizza", 30, 5)
+        burger = MenuItem("Burger", 20, 3)
+        order = Order([pizza, burger])
+        self.assertEqual(order.total_price, 50)
+
+    def test_payment(self):
+        pizza = MenuItem("Pizza", 30, 5)
+        customer = Customer("Ali", 100)
+        order = Order([pizza])
+        customer.pay(order)
+        self.assertEqual(customer.money, 70)
+
+    def test_not_enough_money(self):
+        pizza = MenuItem("Pizza", 100, 5)
+        customer = Customer("Ali", 20)
+        order = Order([pizza])
+        with self.assertRaises(NotEnoughMoneyError):
+            customer.pay(order)
